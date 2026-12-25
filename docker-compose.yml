@@ -1,0 +1,34 @@
+# Local development only: the passwords and secrets here are not private.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: tasweya
+      POSTGRES_PASSWORD: tasweya
+      POSTGRES_DB: tasweya
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tasweya"]
+      interval: 3s
+      retries: 10
+
+  api:
+    build: .
+    command: >
+      sh -c "alembic upgrade head && python -m scripts.seed &&
+      uvicorn app.main:app --host 0.0.0.0 --port 8000"
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+psycopg://tasweya:tasweya@db:5432/tasweya
+      PROVIDER_BASE_URL: http://provider:9000
+    ports: ["8000:8000"]
+    depends_on:
+      db:
+        condition: service_healthy
+
+  provider:
+    build: .
+    command: uvicorn mock_provider.main:app --host 0.0.0.0 --port 9000
+    env_file: .env
+    environment:
+      WEBHOOK_URL: http://api:8000/webhooks/provider
+    ports: ["9000:9000"]
